@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Coleta" />
-  <meta id="meta-tema" name="theme-color" content="#f6f5f0" />
+  <meta id="meta-tema" name="theme-color" content="#f2f2f7" />
   <title>Conferência de Coleta</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-180.png" />
@@ -36,7 +36,7 @@
           <button type="button" id="btn-limpar-lista" class="btn-texto hidden">Limpar</button>
         </div>
         <button type="button" id="btn-colar" class="btn-tonal">
-          <svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="4" y="0" width="4" height="2"/><rect x="2" y="1" width="2" height="1"/><rect x="8" y="1" width="2" height="1"/><rect x="2" y="2" width="1" height="9"/><rect x="9" y="2" width="1" height="9"/><rect x="2" y="11" width="8" height="1"/><rect x="4" y="5" width="4" height="1"/><rect x="4" y="7" width="4" height="1"/></g></svg>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4" width="13" height="17" rx="3"/><path d="M9 4.5v-.5A1.5 1.5 0 0 1 10.5 2.5h3A1.5 1.5 0 0 1 15 4v.5"/><path d="M9 11h6M9 15h4"/></svg>
           Colar da área de transferência
         </button>
         <textarea id="nova-texto" rows="7" placeholder="*FERCRIS* — 10/11/2026&#10;1 - TB119&#10;2 - TC70&#10;&#10;*CERCAL* — 10/11/2026&#10;5 - TC72"></textarea>
@@ -55,7 +55,7 @@
     <!-- Tela: Conferência -->
     <section id="view-conferencia" class="view hidden">
       <div id="conf-vazia" class="empty-state hidden">
-        <svg class="empty-ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="1" y="2" width="1" height="8"/><rect x="3" y="2" width="2" height="8"/><rect x="6" y="2" width="1" height="8"/><rect x="8" y="2" width="1" height="8"/><rect x="10" y="2" width="1" height="8"/></g></svg>
+        <svg class="empty-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><path d="M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/></svg>
         <h2>Nenhuma conferência em andamento</h2>
         <p>Cole a lista do dia para começar a bipar.</p>
         <button type="button" class="btn-primary" data-goto="nova">Nova conferência</button>
@@ -71,11 +71,14 @@
             </div>
             <button type="button" id="btn-resumo-topo" class="btn-tonal btn-compacto">Resumo</button>
           </header>
-          <div id="conf-abas" class="tabs" role="tablist"></div>
+          <div>
+            <div id="conf-abas" class="segmentado" role="tablist"></div>
+            <div id="conf-progresso" class="barra"><span></span></div>
+          </div>
           <div class="bipe-linha">
             <div id="ultimo-bipe" class="hidden" role="status" aria-live="polite"></div>
             <button type="button" id="btn-desfazer" class="btn-desfazer hidden" aria-label="Desfazer último bipe">
-              <svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="3" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="1" y="3" width="7" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect x="8" y="4" width="2" height="1"/><rect x="10" y="5" width="1" height="4"/><rect x="8" y="9" width="2" height="1"/><rect x="4" y="10" width="4" height="1"/></g></svg>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
               <span>Desfazer</span>
             </button>
           </div>
@@ -86,7 +89,7 @@
           <button type="submit">OK</button>
         </form>
 
-        <ul id="conf-lista" class="item-list"></ul>
+        <div id="conf-lista"></div>
 
         <details id="camera-bloco" class="card recolhivel">
           <summary>Usar a câmera (reserva)</summary>
@@ -115,7 +118,7 @@
         <h2 class="secao-titulo">Códigos</h2>
         <div class="pilha">
           <input id="cadastro-busca" type="search" inputmode="none" data-teclado placeholder="Buscar SKU ou código" aria-label="Buscar SKU ou código" autocomplete="off" />
-          <ul id="cadastro-lista" class="item-list"></ul>
+          <ul id="cadastro-lista" class="grupo"></ul>
           <p id="cadastro-lista-nota" class="hint centro hidden"></p>
         </div>
       </section>
@@ -126,17 +129,17 @@
         <div class="card lista-acoes">
           <label class="linha-acao">
             <span class="la-texto"><strong>Importar planilha</strong><small>Arquivo .xlsx ou .csv com SKU e código de barras</small></span>
-            <span class="la-seta" aria-hidden="true">›</span>
+            <span class="la-seta" aria-hidden="true"></span>
             <input id="input-planilha" type="file" accept=".xlsx,.xls,.csv" hidden />
           </label>
           <details class="linha-detalhe">
             <summary class="linha-acao">
               <span class="la-texto"><strong>Colar texto</strong><small>Um SKU e um código por linha</small></span>
-              <span class="la-seta" aria-hidden="true">›</span>
+              <span class="la-seta" aria-hidden="true"></span>
             </summary>
             <div class="pilha linha-corpo">
               <textarea id="cadastro-texto" rows="4" placeholder="SGR-0501;7891234567890&#10;DHTA02;7899876543210"></textarea>
-              <button type="button" id="btn-colar-cadastro" class="btn-secondary">Adicionar ao cadastro</button>
+              <button type="button" id="btn-colar-cadastro" class="btn-tonal">Adicionar ao cadastro</button>
             </div>
           </details>
         </div>
@@ -148,11 +151,11 @@
         <div class="card lista-acoes">
           <button type="button" id="btn-exportar-cadastro" class="linha-acao">
             <span class="la-texto"><strong>Exportar backup</strong><small id="backup-info"></small></span>
-            <span class="la-seta" aria-hidden="true">›</span>
+            <span class="la-seta" aria-hidden="true"></span>
           </button>
           <label class="linha-acao">
             <span class="la-texto"><strong>Restaurar backup</strong><small>Arquivo .csv gerado por este app</small></span>
-            <span class="la-seta" aria-hidden="true">›</span>
+            <span class="la-seta" aria-hidden="true"></span>
             <input id="input-backup" type="file" accept=".csv,text/csv" hidden />
           </label>
         </div>
@@ -161,17 +164,14 @@
 
       <section class="secao">
         <h2 class="secao-titulo">Aparência</h2>
-        <div id="tema-opcoes" class="temas">
-          <button type="button" data-tema="auto"><span class="amostra amostra-auto" aria-hidden="true"></span>Automático</button>
-          <button type="button" data-tema="claro"><span class="amostra amostra-claro" aria-hidden="true"></span>Claro</button>
-          <button type="button" data-tema="escuro"><span class="amostra amostra-escuro" aria-hidden="true"></span>Escuro</button>
-          <button type="button" data-tema="terminal"><span class="amostra amostra-terminal" aria-hidden="true"></span>Terminal</button>
-          <button type="button" data-tema="terminal-claro"><span class="amostra amostra-terminal-claro" aria-hidden="true"></span>Terminal claro</button>
+        <div id="tema-opcoes" class="segmentado" role="radiogroup" aria-label="Aparência">
+          <button type="button" data-tema="auto">Automático</button>
+          <button type="button" data-tema="claro">Claro</button>
+          <button type="button" data-tema="escuro">Escuro</button>
         </div>
       </section>
 
       <section class="secao">
-        <h2 class="secao-titulo">Zona de risco</h2>
         <button type="button" id="btn-limpar-cadastro" class="btn-danger-ghost">Apagar todo o cadastro</button>
       </section>
 
@@ -193,12 +193,12 @@
 
   </main>
 
-  <!-- Folha de diálogo (sobe da base da tela) -->
+  <!-- Folha (sobe da base da tela) -->
   <div id="overlay" class="hidden">
     <div id="dialogo" role="dialog" aria-modal="true"></div>
   </div>
 
-  <!-- Confirmação de ações destrutivas -->
+  <!-- Alerta de confirmação -->
   <div id="confirmacao" class="hidden"></div>
 
   <!-- Aviso rápido -->
@@ -209,7 +209,7 @@
   <div id="teclado" class="hidden" aria-label="Teclado">
     <div class="teclado-topo">
       <span id="teclado-alvo-nome"></span>
-      <button type="button" id="teclado-fechar">Fechar</button>
+      <button type="button" id="teclado-fechar">OK</button>
     </div>
     <div class="teclado-linhas">
       <div class="teclado-linha" data-teclas="1234567890"></div>
@@ -219,23 +219,23 @@
     </div>
     <div class="teclado-acoes">
       <button type="button" data-acao="limpar">Limpar</button>
-      <button type="button" data-acao="apagar">⌫ Apagar</button>
-      <button type="button" data-acao="ok" class="tecla-ok">OK</button>
+      <button type="button" data-acao="apagar" aria-label="Apagar">⌫</button>
+      <button type="button" data-acao="ok" class="tecla-ok">Concluído</button>
     </div>
   </div>
 
   <nav id="navbar" aria-label="Seções do app">
     <button type="button" data-goto="nova">
-      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="5" y="1" width="2" height="10"/><rect x="1" y="5" width="10" height="2"/></g></svg></span>Nova
+      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>Nova
     </button>
     <button type="button" data-goto="conferencia">
-      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="1" y="2" width="1" height="8"/><rect x="3" y="2" width="2" height="8"/><rect x="6" y="2" width="1" height="8"/><rect x="8" y="2" width="1" height="8"/><rect x="10" y="2" width="1" height="8"/></g></svg></span>Conferir
+      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><path d="M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/></svg></span>Conferir
     </button>
     <button type="button" data-goto="cadastro">
-      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="1" y="2" width="10" height="2"/><rect x="1" y="5" width="10" height="2"/><rect x="1" y="8" width="10" height="2"/></g></svg></span>Cadastro
+      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M7.5 9h.01M7.5 12h.01M7.5 15h.01M11 9h6M11 12h6M11 15h6"/></svg></span>Cadastro
     </button>
     <button type="button" data-goto="historico">
-      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="4" y="1" width="4" height="1"/><rect x="4" y="10" width="4" height="1"/><rect x="1" y="4" width="1" height="4"/><rect x="10" y="4" width="1" height="4"/><rect x="2" y="2" width="2" height="1"/><rect x="8" y="2" width="2" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="8" y="9" width="2" height="1"/><rect x="5" y="3" width="1" height="3"/><rect x="6" y="6" width="2" height="1"/></g></svg></span>Histórico
+      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span>Histórico
     </button>
   </nav>
 

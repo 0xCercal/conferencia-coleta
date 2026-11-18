@@ -18,7 +18,7 @@ import {
 } from './logic.js';
 
 // Mantenha em sincronia com o CACHE do sw.js a cada publicação.
-const APP_VERSION = 'v29';
+const APP_VERSION = 'v30';
 
 // ---------- Persistência ----------
 const K = { catalog: 'cc_catalogo', conf: 'cc_conferencia', hist: 'cc_historico' };
@@ -272,16 +272,16 @@ function atualizarPreviaNova() {
   }
 
   parsedNova = parsed;
-  let html = parsed.companies
+  let html = `<ul class="grupo">${parsed.companies
     .map((c) => {
       const units = c.items.reduce((s, i) => s + i.qty, 0);
       return `
-        <div class="empresa-resumo">
+        <li class="empresa-resumo">
           <div><strong>${esc(c.name)}</strong>${c.date ? `<span class="chip">${esc(c.date)}</span>` : ''}</div>
           <span class="empresa-num">${plural(c.items.length, 'produto', 'produtos')} · ${units} un.</span>
-        </div>`;
+        </li>`;
     })
-    .join('');
+    .join('')}</ul>`;
   if (parsed.unparsed.length) {
     html += `<div class="aviso-linhas"><strong>${plural(parsed.unparsed.length, 'linha ignorada', 'linhas ignoradas')}</strong>${parsed.unparsed.map(esc).join('<br>')}</div>`;
   }
@@ -376,21 +376,21 @@ function renderConferencia() {
   const s = summary(conf);
   $('#conf-resumo').textContent = `${dataDaConferencia()} · ${s.totalScanned} de ${plural(s.total, 'unidade', 'unidades')}`;
 
+  // Empresas num controle segmentado; a barra abaixo mostra a empresa aberta.
   const abas = $('#conf-abas');
   abas.innerHTML = '';
   conf.companies.forEach((c, idx) => {
     const { scanned, total } = companyProgress(c);
-    const pct = total ? Math.round((scanned / total) * 100) : 0;
     const completa = total > 0 && scanned >= total;
     const b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', String(idx === conf.active));
+    b.setAttribute('aria-label', `${c.name}, ${scanned} de ${total}${completa ? ', completa' : ''}`);
     b.className = idx === conf.active ? 'active' : '';
     b.innerHTML =
-      `<span class="tab-nome">${esc(c.name)}</span>` +
-      `<span class="tab-prog">${completa ? '✓ ' : ''}${scanned}/${total}</span>` +
-      `<span class="tab-bar"><span style="width:${pct}%"></span></span>`;
+      `<span class="seg-nome">${esc(c.name)}</span>` +
+      (completa ? '<span class="seg-ok" aria-hidden="true">✓</span>' : `<span class="seg-num">${scanned}/${total}</span>`);
     b.addEventListener('click', () => {
       conf.active = idx;
       save(K.conf, conf);
@@ -398,6 +398,10 @@ function renderConferencia() {
     });
     abas.appendChild(b);
   });
+  const ativa = companyProgress(conf.companies[conf.active]);
+  const barra = $('#conf-progresso');
+  barra.querySelector('span').style.width = `${ativa.total ? Math.round((ativa.scanned / ativa.total) * 100) : 0}%`;
+  barra.classList.toggle('completa', ativa.total > 0 && ativa.scanned >= ativa.total);
 
   $('#btn-desfazer').classList.toggle('hidden', !conf.lastScan);
 
@@ -415,17 +419,11 @@ function renderConferencia() {
   const pendentes = company.items.filter((i) => i.scanned < i.qty);
   const conferidos = company.items.filter((i) => i.scanned >= i.qty);
 
-  const rotulo = (texto, classe = 'lista-rotulo') => {
-    const li = document.createElement('li');
-    li.className = classe;
-    li.textContent = texto;
-    lista.appendChild(li);
-  };
   const linha = (item) => {
     const feito = item.scanned >= item.qty;
     const pct = item.qty ? Math.round((item.scanned / item.qty) * 100) : 0;
     const li = document.createElement('li');
-    li.className = feito ? 'done' : item.scanned > 0 ? 'partial' : '';
+    li.className = `linha item-row ${feito ? 'done' : item.scanned > 0 ? 'partial' : ''}`;
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
     li.setAttribute('aria-label', `${item.sku}, ${item.scanned} de ${item.qty}. Ajustar`);
@@ -435,20 +433,35 @@ function renderConferencia() {
         <div class="item-sku">${esc(item.sku)}</div>
         ${item.description ? `<div class="item-desc">${esc(item.description)}</div>` : ''}
       </div>
-      <div class="item-count">${item.scanned}/${item.qty}</div>`;
+      <div class="item-count">${item.scanned}/${item.qty}</div>
+      <span class="seta" aria-hidden="true"></span>`;
     const abrir = () => openItemDialog(conf.active, item.sku);
     li.addEventListener('click', abrir);
     li.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target === li) abrir();
     });
-    lista.appendChild(li);
+    return li;
+  };
+  // Cada seção é um cabeçalho seguido de um cartão de lista agrupada.
+  const secao = (titulo, itens) => {
+    if (!itens.length) return;
+    const h = document.createElement('h3');
+    h.className = 'lista-rotulo';
+    h.innerHTML = `${titulo}<span class="seg-num">${itens.length}</span>`;
+    const ul = document.createElement('ul');
+    ul.className = 'grupo';
+    itens.forEach((i) => ul.appendChild(linha(i)));
+    lista.append(h, ul);
   };
 
-  if (!pendentes.length && conferidos.length) rotulo('Todos os itens desta empresa foram conferidos', 'lista-ok');
-  if (pendentes.length) rotulo(`Pendentes · ${pendentes.length}`);
-  pendentes.forEach(linha);
-  if (conferidos.length) rotulo(`Conferidos · ${conferidos.length}`);
-  conferidos.forEach(linha);
+  if (!pendentes.length && conferidos.length) {
+    const ok = document.createElement('div');
+    ok.className = 'lista-ok';
+    ok.textContent = 'Todos os itens desta empresa foram conferidos';
+    lista.appendChild(ok);
+  }
+  secao('Pendentes', pendentes);
+  secao('Conferidos', conferidos);
 
   atualizarNav();
 }
@@ -460,9 +473,12 @@ function openItemDialog(companyIdx, sku) {
     <h2 class="mono">${esc(item.sku)}</h2>
     ${item.description ? `<p>${esc(item.description)}</p>` : ''}
     <div class="stepper">
-      <button type="button" id="dlg-menos" aria-label="Uma unidade a menos">−</button>
-      <div class="stepper-valor"><strong id="dlg-valor">${item.scanned}</strong><span>de ${plural(item.qty, 'unidade', 'unidades')}</span></div>
-      <button type="button" id="dlg-mais" aria-label="Uma unidade a mais">+</button>
+      <div class="stepper-valor"><strong id="dlg-valor">${item.scanned}</strong><span>de ${plural(item.qty, 'unidade conferida', 'unidades conferidas')}</span></div>
+      <div class="stepper-controle">
+        <button type="button" id="dlg-menos" aria-label="Uma unidade a menos">−</button>
+        <i aria-hidden="true"></i>
+        <button type="button" id="dlg-mais" aria-label="Uma unidade a mais">+</button>
+      </div>
     </div>
     <div class="dialogo-acoes">
       <button type="button" id="dlg-zero">Zerar</button>
@@ -1093,7 +1109,7 @@ function renderCadastroLista() {
   lista.innerHTML = todos
     .slice(0, LIMITE_LISTA)
     .map(([ean, v]) => `
-      <li>
+      <li class="linha">
         <div class="item-info">
           <div class="item-sku">${esc(v.sku)}${v.manual ? '<span class="chip">manual</span>' : ''}</div>
           <div class="item-desc mono">${esc(ean)}</div>
@@ -1315,7 +1331,7 @@ function renderHistorico() {
   if (!history.length) {
     el.innerHTML = `
       <div class="empty-state">
-        <svg class="empty-ico" viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor" shape-rendering="crispEdges"><rect x="4" y="1" width="4" height="1"/><rect x="4" y="10" width="4" height="1"/><rect x="1" y="4" width="1" height="4"/><rect x="10" y="4" width="1" height="4"/><rect x="2" y="2" width="2" height="1"/><rect x="8" y="2" width="2" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="8" y="9" width="2" height="1"/><rect x="5" y="3" width="1" height="3"/><rect x="6" y="6" width="2" height="1"/></g></svg>
+        <svg class="empty-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>
         <h2>Nenhuma conferência salva</h2>
         <p>As conferências finalizadas aparecem aqui, com o que faltou em cada uma.</p>
       </div>`;
@@ -1394,7 +1410,12 @@ function sincronizarCorDoSistema() {
   if (cor) $('#meta-tema').setAttribute('content', cor);
 }
 
+// Os temas Terminal saíram na v30: quem usava passa para o equivalente.
+const TEMAS_ANTIGOS = { terminal: 'escuro', 'terminal-claro': 'claro' };
+
 function aplicarTema(valor) {
+  valor = TEMAS_ANTIGOS[valor] || valor;
+  if (!['auto', 'claro', 'escuro'].includes(valor)) valor = 'auto';
   if (valor === 'auto') delete document.documentElement.dataset.tema;
   else document.documentElement.dataset.tema = valor;
   localStorage.setItem('cc_tema', valor);
