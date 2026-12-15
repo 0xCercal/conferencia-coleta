@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 </head>
 <body>
   <div id="flash"></div>
@@ -100,6 +101,52 @@
 
         <button type="button" id="btn-finalizar" class="btn-primary">Ver resumo e finalizar</button>
         <img class="mascote-mini" src="mascote.png" alt="" aria-hidden="true" />
+      </div>
+    </section>
+
+    <!-- Tela: Pedidos (números de venda viram código para o leitor do ERP) -->
+    <section id="view-pedidos" class="view hidden">
+      <header class="topo">
+        <div class="topo-texto">
+          <h1>Pedidos</h1>
+          <p id="ped-resumo" class="topo-sub"></p>
+        </div>
+        <button type="button" id="btn-ped-nova" class="btn-tonal btn-compacto hidden">Nova lista</button>
+      </header>
+
+      <div id="ped-entrada" class="pilha">
+        <div class="card pilha">
+          <div class="campo-topo">
+            <label class="rotulo" for="ped-texto">Números de venda</label>
+            <button type="button" id="btn-ped-limpar" class="btn-texto hidden">Limpar</button>
+          </div>
+          <button type="button" id="btn-ped-colar" class="btn-tonal">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4" width="13" height="17" rx="3"/><path d="M9 4.5v-.5A1.5 1.5 0 0 1 10.5 2.5h3A1.5 1.5 0 0 1 15 4v.5"/><path d="M9 11h6M9 15h4"/></svg>
+            Colar da área de transferência
+          </button>
+          <textarea id="ped-texto" rows="7" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="FERCRIS&#10;45876&#10;45972&#10;45969"></textarea>
+        </div>
+        <div id="ped-previa" class="pilha hidden"></div>
+        <button type="button" id="btn-ped-gerar" class="btn-primary" disabled>Gerar códigos</button>
+      </div>
+
+      <div id="ped-passar" class="pilha hidden">
+        <div id="ped-formato" class="segmentado" role="radiogroup" aria-label="Formato do código">
+          <button type="button" data-formato="barras">Código de barras</button>
+          <button type="button" data-formato="qr">QR Code</button>
+        </div>
+        <div id="ped-cartao" class="codigo-cartao">
+          <p id="ped-empresa" class="codigo-empresa"></p>
+          <div id="ped-codigo" class="codigo-area"></div>
+          <p id="ped-numero" class="codigo-numero"></p>
+          <p id="ped-posicao" class="codigo-posicao"></p>
+        </div>
+        <div id="ped-fim" class="lista-ok hidden">Todos os pedidos foram passados</div>
+        <div class="dialogo-acoes">
+          <button type="button" id="btn-ped-anterior">Anterior</button>
+          <button type="button" id="btn-ped-proximo" class="btn-primary">Próximo</button>
+        </div>
+        <div id="ped-lista"></div>
       </div>
     </section>
 
@@ -230,6 +277,9 @@
     </button>
     <button type="button" data-goto="conferencia">
       <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><path d="M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/></svg></span>Conferir
+    </button>
+    <button type="button" data-goto="pedidos">
+      <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><path d="M14 14h2.5v2.5M20.5 14v.01M14 20.5v-1M17.5 20.5h3v-3"/></svg></span>Pedidos
     </button>
     <button type="button" data-goto="cadastro">
       <span class="nav-pill"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M7.5 9h.01M7.5 12h.01M7.5 15h.01M11 9h6M11 12h6M11 15h6"/></svg></span>Cadastro

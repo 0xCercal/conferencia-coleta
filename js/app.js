@@ -16,12 +16,13 @@ import {
   isSkuOutlet,
   limparOutlet,
 } from './logic.js';
+import { extrairPedidos, code128Barras, criarLista, contarPassados, passarAtual, posicaoNaEmpresa } from './pedidos.js';
 
 // Mantenha em sincronia com o CACHE do sw.js a cada publicação.
-const APP_VERSION = 'v30';
+const APP_VERSION = 'v31';
 
 // ---------- Persistência ----------
-const K = { catalog: 'cc_catalogo', conf: 'cc_conferencia', hist: 'cc_historico' };
+const K = { catalog: 'cc_catalogo', conf: 'cc_conferencia', hist: 'cc_historico', ped: 'cc_pedidos' };
 
 function load(key, fallback) {
   try {
@@ -66,7 +67,7 @@ function onlyDigits(v) {
 }
 
 // ---------- Navegação ----------
-const VIEWS = ['nova', 'conferencia', 'cadastro', 'historico'];
+const VIEWS = ['nova', 'conferencia', 'pedidos', 'cadastro', 'historico'];
 
 function goto(view) {
   VIEWS.forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== view));
@@ -80,6 +81,7 @@ function goto(view) {
   $('#views').scrollTop = 0;
   if (view === 'nova') renderNova();
   if (view === 'conferencia') renderConferencia();
+  if (view === 'pedidos') renderPedidos();
   if (view === 'cadastro') renderCadastro();
   if (view === 'historico') renderHistorico();
   if (view !== 'conferencia') stopScanner();
@@ -296,20 +298,22 @@ $('#btn-limpar-lista').addEventListener('click', () => {
   atualizarPreviaNova();
 });
 
-$('#btn-colar').addEventListener('click', async () => {
+async function colarEm(campo, aoColar) {
   try {
     const texto = await navigator.clipboard.readText();
     if (!texto.trim()) {
       toast('A área de transferência está vazia');
       return;
     }
-    $('#nova-texto').value = texto;
-    atualizarPreviaNova();
+    campo.value = texto;
+    aoColar();
   } catch {
     toast('Toque e segure na caixa de texto e escolha Colar');
-    $('#nova-texto').focus();
+    campo.focus();
   }
-});
+}
+
+$('#btn-colar').addEventListener('click', () => colarEm($('#nova-texto'), atualizarPreviaNova));
 
 const AVISO_SUBSTITUIR = {
   titulo: 'Substituir a conferência atual?',
@@ -1035,6 +1039,197 @@ function abrirResumo() {
 
 $('#btn-finalizar').addEventListener('click', abrirResumo);
 $('#btn-resumo-topo').addEventListener('click', abrirResumo);
+
+// ---------- Pedidos ----------
+// Mostra um código por vez: com vários na tela, o leitor pode pegar o errado.
+let pedidos = load(K.ped, null);
+let formatoPedido = localStorage.getItem('cc_pedidos_formato') === 'qr' ? 'qr' : 'barras';
+let gruposColados = [];
+
+function renderPedidos() {
+  $('#ped-entrada').classList.toggle('hidden', !!pedidos);
+  $('#ped-passar').classList.toggle('hidden', !pedidos);
+  $('#btn-ped-nova').classList.toggle('hidden', !pedidos);
+  if (!pedidos) {
+    $('#ped-resumo').textContent = 'Transforme números de venda em códigos para o leitor';
+    return;
+  }
+  const total = pedidos.itens.length;
+  const passados = contarPassados(pedidos);
+  const aberto = pedidos.itens[pedidos.atual];
+  $('#ped-resumo').textContent = `${passados} de ${plural(total, 'passado', 'passados')}`;
+
+  $$('#ped-formato button').forEach((b) => {
+    const ativo = b.dataset.formato === formatoPedido;
+    b.classList.toggle('active', ativo);
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(ativo));
+  });
+
+  desenharCodigo($('#ped-codigo'), aberto.n);
+  $('#ped-numero').textContent = aberto.n;
+  const onde = posicaoNaEmpresa(pedidos, pedidos.atual);
+  $('#ped-empresa').textContent = onde.emp;
+  $('#ped-posicao').textContent = `Pedido ${onde.pos} de ${onde.total}${aberto.ok ? ' · já passado' : ''}`;
+  $('#ped-fim').classList.toggle('hidden', passados < total);
+  $('#btn-ped-anterior').disabled = pedidos.atual === 0;
+  const faltam = total - passados;
+  const btn = $('#btn-ped-proximo');
+  btn.textContent = faltam === 1 && !aberto.ok ? 'Concluir' : 'Próximo';
+  btn.disabled = faltam === 0;
+
+  const linhaPedido = (p, i) => `
+      <li class="linha item-row ped-row ${p.ok ? 'done' : ''} ${i === pedidos.atual ? 'aberto' : ''}" data-i="${i}" role="button" tabindex="0" aria-label="Pedido ${esc(p.n)}${p.ok ? ', já passado' : ''}. Mostrar código">
+        <span class="item-estado" aria-hidden="true"></span>
+        <div class="item-info"><div class="item-sku">${esc(p.n)}</div></div>
+        <span class="seta" aria-hidden="true"></span>
+      </li>`;
+  // Uma seção por empresa, com quantos já passaram em cada.
+  const empresas = [...new Set(pedidos.itens.map((p) => p.emp))];
+  $('#ped-lista').innerHTML = empresas
+    .map((emp) => {
+      const daEmpresa = pedidos.itens.filter((p) => p.emp === emp);
+      const titulo = emp ? `<h3 class="lista-rotulo">${esc(emp)}<span class="seg-num">${daEmpresa.filter((p) => p.ok).length}/${daEmpresa.length}</span></h3>` : '';
+      return `${titulo}<ul class="grupo">${daEmpresa.map((p) => linhaPedido(p, pedidos.itens.indexOf(p))).join('')}</ul>`;
+    })
+    .join('');
+}
+
+// Desenha em SVG com cada módulo ocupando um número inteiro de pixels da
+// tela: larguras quebradas deformam as barras e atrapalham a leitura.
+function desenharCodigo(area, numero) {
+  let colunas;
+  let linhas;
+  let formas;
+  let margem;
+  if (formatoPedido === 'qr') {
+    if (typeof qrcode === 'undefined') {
+      area.innerHTML = '<p class="codigo-erro">O gerador de QR Code não carregou. Verifique a internet e abra o app de novo, ou use o código de barras.</p>';
+      return;
+    }
+    const qr = qrcode(0, 'M');
+    qr.addData(numero, /^\d+$/.test(numero) ? 'Numeric' : 'Byte');
+    qr.make();
+    const n = qr.getModuleCount();
+    margem = 4;
+    colunas = linhas = n + margem * 2;
+    formas = '';
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        if (qr.isDark(y, x)) formas += `M${x + margem} ${y + margem}h1v1h-1z`;
+      }
+    }
+  } else {
+    const { barras, total } = code128Barras(numero);
+    margem = 10;
+    colunas = total + margem * 2;
+    linhas = 1;
+    formas = barras.map((b) => `M${b.x + margem} 0h${b.largura}v1h-${b.largura}z`).join('');
+  }
+  const dpr = window.devicePixelRatio || 1;
+  const disponivel = Math.min(area.clientWidth, formatoPedido === 'qr' ? 260 : 560);
+  const modulo = Math.max(1, Math.floor((disponivel * dpr) / colunas)) / dpr;
+  const largura = colunas * modulo;
+  const altura = formatoPedido === 'qr' ? linhas * modulo : 130;
+  area.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}" viewBox="0 0 ${colunas} ${linhas}" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Código do pedido ${esc(numero)}"><path d="${formas}" fill="#000"/></svg>`;
+}
+
+function atualizarPreviaPedidos() {
+  const texto = $('#ped-texto').value;
+  const previa = $('#ped-previa');
+  $('#btn-ped-limpar').classList.toggle('hidden', !texto);
+  const r = extrairPedidos(texto);
+  gruposColados = r.grupos;
+  $('#btn-ped-gerar').disabled = !r.total;
+  previa.classList.toggle('hidden', !texto.trim());
+  if (!texto.trim()) {
+    previa.innerHTML = '';
+    return;
+  }
+  let html = r.total
+    ? `<ul class="grupo">${r.grupos
+        .map((g) => `<li class="empresa-resumo"><strong>${esc(g.empresa) || 'Pedidos'}</strong><span class="empresa-num">${plural(g.numeros.length, 'pedido', 'pedidos')}</span></li>`)
+        .join('')}</ul>${r.repetidos ? `<p class="hint centro">${plural(r.repetidos, 'repetido removido', 'repetidos removidos')}</p>` : ''}`
+    : '<div class="aviso-linhas"><strong>Nenhum número de venda reconhecido</strong>Cole os números como aparecem na venda, um por linha ou separados por espaço.</div>';
+  if (r.total && r.ignoradas.length) {
+    html += `<div class="aviso-linhas"><strong>${plural(r.ignoradas.length, 'linha ignorada', 'linhas ignoradas')}</strong>${r.ignoradas.map(esc).join('<br>')}</div>`;
+  }
+  previa.innerHTML = html;
+}
+
+$('#ped-texto').addEventListener('input', atualizarPreviaPedidos);
+$('#btn-ped-colar').addEventListener('click', () => colarEm($('#ped-texto'), atualizarPreviaPedidos));
+$('#btn-ped-limpar').addEventListener('click', () => {
+  $('#ped-texto').value = '';
+  atualizarPreviaPedidos();
+});
+
+$('#btn-ped-gerar').addEventListener('click', () => {
+  if (!gruposColados.length) return;
+  pedidos = criarLista(gruposColados);
+  save(K.ped, pedidos);
+  $('#ped-texto').value = '';
+  atualizarPreviaPedidos();
+  $('#views').scrollTop = 0;
+  renderPedidos();
+});
+
+$('#btn-ped-nova').addEventListener('click', async () => {
+  const faltam = pedidos.itens.length - contarPassados(pedidos);
+  if (faltam) {
+    const ok = await confirmar({
+      titulo: 'Começar outra lista?',
+      mensagem: `${faltam === 1 ? 'Falta 1 pedido' : `Faltam ${faltam} pedidos`} para passar nesta lista. Ela será apagada.`,
+      acao: 'Apagar',
+      perigo: true,
+    });
+    if (!ok) return;
+  }
+  pedidos = null;
+  save(K.ped, pedidos);
+  renderPedidos();
+});
+
+$$('#ped-formato button').forEach((b) => {
+  b.addEventListener('click', () => {
+    formatoPedido = b.dataset.formato;
+    localStorage.setItem('cc_pedidos_formato', formatoPedido);
+    renderPedidos();
+  });
+});
+
+$('#btn-ped-proximo').addEventListener('click', () => {
+  const empresaAntes = pedidos.itens[pedidos.atual].emp;
+  passarAtual(pedidos);
+  save(K.ped, pedidos);
+  renderPedidos();
+  // Cada empresa é uma conta separada no Bling.
+  const empresaAgora = pedidos.itens[pedidos.atual].emp;
+  if (empresaAgora && empresaAgora !== empresaAntes) toast(`Agora ${empresaAgora}: troque a conta no Bling`);
+});
+
+function abrirPedido(i) {
+  pedidos.atual = i;
+  save(K.ped, pedidos);
+  renderPedidos();
+  $('#views').scrollTop = 0;
+}
+
+$('#btn-ped-anterior').addEventListener('click', () => abrirPedido(Math.max(0, pedidos.atual - 1)));
+
+$('#ped-lista').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-i]');
+  if (li) abrirPedido(Number(li.dataset.i));
+});
+$('#ped-lista').addEventListener('keydown', (e) => {
+  const li = e.key === 'Enter' && e.target.closest('[data-i]');
+  if (li) abrirPedido(Number(li.dataset.i));
+});
+
+// Girar o celular muda a largura disponível para o código.
+window.addEventListener('resize', () => {
+  if (pedidos && !$('#view-pedidos').classList.contains('hidden')) desenharCodigo($('#ped-codigo'), pedidos.itens[pedidos.atual].n);
+});
 
 // ---------- Cadastro ----------
 function setCadastroStatus(msg) {

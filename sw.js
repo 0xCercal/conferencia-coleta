@@ -1,4 +1,4 @@
-const CACHE = 'cc-v30';
+const CACHE = 'cc-v31';
 const ASSETS = [
   './',
   'index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   'js/app.js',
   'js/parser.js',
   'js/logic.js',
+  'js/pedidos.js',
   'icon-180.png',
   'icon-192.png',
   'icon-512.png',
@@ -13,6 +14,7 @@ const ASSETS = [
   'manifest.webmanifest',
   'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
 ];
 
 self.addEventListener('install', (e) => {

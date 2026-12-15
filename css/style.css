@@ -653,6 +653,26 @@ button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
 .zoom-cards button.active { background: var(--seg-sel); box-shadow: var(--seg-sombra); }
 
 /* ==========================================================================
+   Tela: Pedidos
+   O cartão do código é sempre branco com barras pretas, inclusive no tema
+   escuro: é o contraste que o leitor precisa.
+   ========================================================================== */
+.codigo-cartao { padding: 22px 8px 18px; text-align: center; color: #000000; background: #ffffff; border-radius: var(--raio-lista); }
+.codigo-empresa { font-size: 17px; font-weight: 700; letter-spacing: 0.04em; }
+.codigo-empresa:empty { display: none; }
+.codigo-area { display: grid; place-items: center; min-height: 260px; }
+.codigo-area svg { display: block; }
+.codigo-numero { margin-top: 12px; padding: 0 8px; font-family: var(--fonte-mono); font-size: 22px; font-weight: 600; letter-spacing: 0; word-break: break-all; }
+.codigo-posicao { margin-top: 4px; font-size: 15px; color: rgba(60, 60, 67, 0.7); }
+.codigo-erro { padding: 0 16px; font-size: 15px; }
+#ped-passar .lista-ok { margin-bottom: 0; }
+#ped-lista { margin-top: 8px; }
+#ped-lista > .grupo + .lista-rotulo { margin-top: 24px; }
+#ped-lista .grupo { --recuo-separador: 52px; }
+.ped-row.aberto { background: var(--azul-tint); }
+.ped-row.aberto .item-sku { color: var(--texto); }
+
+/* ==========================================================================
    Tela: Cadastro
    ========================================================================== */
 #cadastro-lista .linha { min-height: 60px; }
